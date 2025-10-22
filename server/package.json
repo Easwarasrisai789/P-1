@@ -1,0 +1,20 @@
+{
+  "name": "examhelp-email-server",
+  "version": "1.0.0",
+  "description": "Simple email-sending server for EXamHelp admin actions",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "body-parser": "^1.20.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "nodemailer": "^6.9.3"
+  }
+}
