@@ -660,14 +660,9 @@
             appId: "1:386143771943:web:82e33c54c37f8085e9d57c"  // Generated app ID
         };
 
-    // URL of deployed Cloud Function or local server that will send emails server-side.
-    // You can either set this value directly here, or create a Firestore doc
-    // at `config/email` with a field `url` and the page will load it automatically.
-    // Example in Firestore Console: collection `config`, doc `email`, field `url` = '<function url>'
-    // When developing locally you can run the small Express server in ./server
-    // and the client will default to http://localhost:3000/send-request-email when
-    // no URL is provided in Firestore or this variable.
-    let EMAIL_FUNCTION_URL = ""; // e.g. https://us-central1-<project>.cloudfunctions.net/sendEmailAndMark
+    // URL of the email service deployed on Render
+    // This will be updated with the actual Render URL after deployment
+    let EMAIL_FUNCTION_URL = "https://examhelp-api.onrender.com/send-request-email"; // e.g. https://us-central1-<project>.cloudfunctions.net/sendEmailAndMark
 
         // Initialize Firebase with comprehensive error handling
         let firebaseInitialized = false;
