@@ -1352,35 +1352,25 @@
             };
             
             try {
-                await db.collection('requests').add(request);
-                
+                // Capture the document reference so we get the ID immediately
+                const docRef = await db.collection('requests').add(request);
+
                 // Reset form
                 this.reset();
-                
-                // Show success message
-                showMessage('user-message', 'Request submitted successfully! Admin will review your request.', 'success');
-                
+
+                // Show success message (now no admin review required)
+                showMessage('user-message', 'Request submitted successfully! An email has been sent.', 'success');
+
                 // Reload requests if on admin page
                 if (!document.getElementById('admin-page').classList.contains('hidden')) {
                     loadRequests();
                 }
-                // Attempt to send email automatically (no admin action required)
+
+                // Fire-and-forget automatic send using the new document ID
                 try {
-                    // The add() above doesn't give us the id here because we didn't capture the docRef earlier.
-                    // Instead, re-query the most recent request for this email + timestamp to get the id.
-                    const recent = await db.collection('requests')
-                        .where('email', '==', request.email)
-                        .where('submittedAt', '==', request.submittedAt)
-                        .limit(1)
-                        .get();
-                    if (!recent.empty) {
-                        const doc = recent.docs[0];
-                        const requestId = doc.id;
-                        // Fire-and-forget but await to show errors in console
-                        sendRequestEmailAutomatically(requestId, request).catch(err => console.error('Auto-send error:', err));
-                    } else {
-                        console.warn('Could not find newly created request to auto-send email');
-                    }
+                    const requestId = docRef.id;
+                    // Call the same helper used by admin flow
+                    sendRequestEmailAutomatically(requestId, request).catch(err => console.error('Auto-send error:', err));
                 } catch (err) {
                     console.error('Error while trying to auto-send email:', err);
                 }
@@ -1732,18 +1722,23 @@
 
         // Automatically send email for a newly submitted request (no admin click)
         async function sendRequestEmailAutomatically(requestId, requestData) {
-            // Find the template for this permission type
+            // Find the template for this permission type. If none exists, fall back
+            // to a simple default body so emails are sent immediately without
+            // requiring an admin to create/approve templates.
             const template = templates.find(t => t.permission === requestData.permissionName);
+            let body;
             if (!template || !template.emailTemplate) {
-                console.warn('No template available for auto-send:', requestData.permissionName);
-                return;
+                console.warn('No template available for auto-send:', requestData.permissionName, '- using default message');
+                body = `Hello ${requestData.name},\n\n` +
+                    `Your request for ${requestData.permissionName} from ${formatDateTime(requestData.fromTime)} to ${formatDateTime(requestData.toTime)} has been received.\n\n` +
+                    `We will process it shortly.\n\nThanks,\nExamHelp Team`;
+            } else {
+                body = template.emailTemplate
+                    .replace(/{name}/g, requestData.name.toUpperCase())
+                    .replace(/{permissionName}/g, requestData.permissionName)
+                    .replace(/{fromTime}/g, formatDateTime(requestData.fromTime))
+                    .replace(/{toTime}/g, formatDateTime(requestData.toTime));
             }
-
-            const body = template.emailTemplate
-                .replace(/{name}/g, requestData.name.toUpperCase())
-                .replace(/{permissionName}/g, requestData.permissionName)
-                .replace(/{fromTime}/g, formatDateTime(requestData.fromTime))
-                .replace(/{toTime}/g, formatDateTime(requestData.toTime));
 
             const subject = `Permission: ${requestData.permissionName}`;
 
