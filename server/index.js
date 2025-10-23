@@ -76,6 +76,13 @@ app.post('/send-request-email', async (req, res) => {
       return res.status(400).json({ error: 'Missing required fields: to, subject, body' });
     }
 
+    // Log transporter details for debugging
+    console.log('📨 Sending email using transporter config:', {
+      host: process.env.SMTP_HOST,
+      port: process.env.SMTP_PORT,
+      user: process.env.SMTP_USER,
+    });
+
     const activeTransporter = transporter || createTransporter();
 
     const mailOptions = {
@@ -86,13 +93,32 @@ app.post('/send-request-email', async (req, res) => {
       html: html || body
     };
 
-    const info = await activeTransporter.sendMail(mailOptions);
-    console.log('✅ Email sent to:', to, info.response);
+    // 🕒 Timeout protection: stop waiting if SMTP is too slow
+    const sendPromise = activeTransporter.sendMail(mailOptions);
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('⏰ SMTP send timeout (10s)')), 10000)
+    );
+
+    const info = await Promise.race([sendPromise, timeoutPromise]);
+
+    console.log('✅ Email sent to:', to);
+    console.log('📬 SMTP response:', info.response || info);
 
     res.json({ ok: true, info });
+
   } catch (error) {
     console.error('❌ Error sending email:', error.message);
-    res.status(500).json({ error: error.message });
+
+    // Better classification for troubleshooting
+    if (error.code === 'ECONNREFUSED') {
+      console.error('🚫 Connection refused — check SMTP_HOST/PORT.');
+    } else if (error.code === 'ETIMEDOUT') {
+      console.error('⏱️ Connection timed out — SMTP server too slow or unreachable.');
+    } else if (error.message.includes('timeout')) {
+      console.error('⚠️ SMTP send timed out.');
+    }
+
+    res.status(500).json({ error: error.message || 'Email send failed' });
   }
 });
 

@@ -1572,20 +1572,31 @@
             }
 
             function linkToButtonHtml(text) {
-                // find first http(s) url
-                const urlRegex = /(https?:\/\/[\w\-._~:\/?#\[\]@!$&'()*+,;=%]+)/i;
-                const match = text.match(urlRegex);
-                if (!match) return '<pre style="white-space:pre-wrap;">' + escapeHtml(text) + '</pre>';
+  // Preserve line breaks and paragraphs
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br>");
 
-                const url = match[0];
-                const before = escapeHtml(text.slice(0, match.index));
-                const after = escapeHtml(text.slice(match.index + url.length));
+  // Detect and convert the first URL into a styled button
+  const urlRegex = /(https?:\/\/[^\s]+)/;
+  const match = text.match(urlRegex);
+  if (match) {
+    const url = match[0];
+    const button = `<div style="margin:16px 0;">
+      <a href="${url}" target="_blank" rel="noopener noreferrer"
+      style="display:inline-block;padding:12px 20px;
+      background:#007bff;color:#fff;border-radius:6px;
+      text-decoration:none;font-weight:600;">
+      Start your Assessment</a></div>`;
+    return escaped.replace(urlRegex, button);
+  }
 
-                const safeUrl = url.replace(/"/g, '%22');
-                const button = `<div style="margin:16px 0;"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();window.open('${safeUrl}','_blank')" style="display:inline-block;padding:12px 18px;background:#007bff;color:#fff;border-radius:6px;text-decoration:none;font-weight:700;">Open Link</a></div>`;
+  // If no link found, just return formatted text
+  return `<div style="font-family:Arial,sans-serif;line-height:1.6;">${escaped}</div>`;
+}
 
-                return `<div style="font-family:inherit;color:#222;line-height:1.6;">${before}${button}${after}</div>`;
-            }
 
             const emailHtml = linkToButtonHtml(emailContent);
             const contentEl = document.getElementById('email-content');
@@ -1676,8 +1687,10 @@
             try {
                 // Build html version for server send (same conversion as preview)
                 function escapeHtml(str) {
-                    return str.replace(/[&<>"']/g, function (m) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m]) });
-                }
+    return String(str  ,'').replace(/[&<>"']/g, function (m) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]);
+    });
+}
                 function linkToButtonHtml(text) {
                     const urlRegex = /(https?:\/\/[\w\-._~:\/?#\[\]@!$&'()*+,;=%]+)/i;
                     const match = text.match(urlRegex);
@@ -1696,14 +1709,7 @@ function linkToButtonHtml(text) {
   return `
     <div style="font-family: Arial, sans-serif; text-align: center;">
       <p>${text}</p>
-      <a href="#" style="
-        display: inline-block;
-        background-color: #007BFF;
-        color: white;
-        padding: 10px 20px;
-        text-decoration: none;
-        border-radius: 6px;
-        margin-top: 10px;">View Request</a>
+      
     </div>
   `;
 }
@@ -1788,7 +1794,8 @@ async function sendEmailServer(currentEmailRequest, subject, body) {
                     .replace(/{name}/g, requestData.name.toUpperCase())
                     .replace(/{permissionName}/g, requestData.permissionName)
                     .replace(/{fromTime}/g, formatDateTime(requestData.fromTime))
-                    .replace(/{toTime}/g, formatDateTime(requestData.toTime));
+                    .replace(/{toTime}/g, formatDateTime(requestData.toTime))
+                    
             }
 
             const subject = `Permission: ${requestData.permissionName}`;
