@@ -66,8 +66,13 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+app.get('/send-request-email', (req, res) => {
+  res.send('Email server is running.');
+});
+
 // Email sending endpoint
 app.post('/send-request-email', async (req, res) => {
+  console.log('📨 /send-request-email called');
   try {
     const { requestId, to, subject, body, html } = req.body;
     console.log('📩 Received request:', { requestId, to, subject });
