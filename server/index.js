@@ -96,7 +96,7 @@ app.post('/send-request-email', async (req, res) => {
     // 🕒 Timeout protection: stop waiting if SMTP is too slow
     const sendPromise = activeTransporter.sendMail(mailOptions);
     const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('⏰ SMTP send timeout (10s)')), 10000)
+      setTimeout(() => reject(new Error('⏰ SMTP send timeout (10s)')), 180000)
     );
 
     const info = await Promise.race([sendPromise, timeoutPromise]);
