@@ -1690,23 +1690,76 @@
                     return `<div style="font-family:inherit;color:#222;line-height:1.6;">${before}${button}${after}</div>`;
                 }
 
+ const EMAIL_FUNCTION_URL = "http://localhost:3000/send-request-email";
+
+function linkToButtonHtml(text) {
+  return `
+    <div style="font-family: Arial, sans-serif; text-align: center;">
+      <p>${text}</p>
+      <a href="#" style="
+        display: inline-block;
+        background-color: #007BFF;
+        color: white;
+        padding: 10px 20px;
+        text-decoration: none;
+        border-radius: 6px;
+        margin-top: 10px;">View Request</a>
+    </div>
+  `;
+}
+
+// ✅ Final Correct Version
+async function sendEmailServer(currentEmailRequest, subject, body) {
+  try {
+    const html = linkToButtonHtml(body);
+
+    // Define 'res' properly
+    const res = await fetch(EMAIL_FUNCTION_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: currentEmailRequest.id,
+        to: currentEmailRequest.email,
+        subject,
+        body,
+        html
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Server send failed: ${res.status} ${errText}`);
+    }
+
+    const result = await res.json();
+    console.log("✅ Server send result:", result);
+
+    // Update status only after server acknowledges
+    await sendApproval(currentEmailRequest.id);
+    showMessage("user-message", "Email sent via server successfully", "success");
+    closeEmailModal();
+
+  } catch (error) {
+    console.error("❌ Error sending email via server:", error);
+    const msg =
+      error && error.message
+        ? error.message
+        : "Error sending email via server. Check server and SMTP configuration.";
+    showMessage("user-message", msg, "danger");
+  }
+}
                 const html = linkToButtonHtml(body);
 
                 const res = await fetch(EMAIL_FUNCTION_URL, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ requestId: currentEmailRequest.id, to: currentEmailRequest.email, subject, body, html })
                 });
 
                 if (!res.ok) {
-                    const errText = await res.text();
-                    throw new Error(`Server send failed: ${res.status} ${errText}`);
+                    const text = await res.text();
+                    throw new Error(`Server send failed: ${res.status} ${text}`);
                 }
-
-                const result = await res.json();
-                console.log('Server send result:', result);
 
                 // Update status only after server acknowledges
                 await sendApproval(currentEmailRequest.id);
@@ -1714,12 +1767,10 @@
                 closeEmailModal();
             } catch (error) {
                 console.error('Error sending email via server:', error);
-                // Prefer showing an actionable message to admin
                 const msg = error && error.message ? error.message : 'Error sending email via server. Check server and SMTP configuration.';
                 showMessage('user-message', msg, 'danger');
             }
         }
-
         // Automatically send email for a newly submitted request (no admin click)
         async function sendRequestEmailAutomatically(requestId, requestData) {
             // Find the template for this permission type. If none exists, fall back
