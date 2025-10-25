@@ -1,135 +1,133 @@
-// Load .env from the server directory explicitly
 require('dotenv').config({ path: __dirname + '/.env' });
 
 const express = require('express');
 const bodyParser = require('body-parser');
 const nodemailer = require('nodemailer');
 const cors = require('cors');
+const path = require('path');
 
 const app = express();
+const PORT = process.env.PORT || 5500;
 
-// Allow all origins so local HTML files can call the API
-app.use(cors({ origin: '*', methods: ['GET', 'POST'], allowedHeaders: ['Content-Type'] }));
-app.use(bodyParser.json({ limit: '1mb' }));
+// ------------------------------------------
+// ✅ Serve frontend files from 'public' folder
+// ------------------------------------------
+app.use(express.static(path.join(__dirname, 'public')));
 
-const PORT = process.env.PORT || 3000;
+// ------------------------------------------
+// ✅ CORS CONFIGURATION
+// ------------------------------------------
+app.use(cors({
+  origin: [
+    "http://localhost:5500",
+    "http://127.0.0.1:5500",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost",
+    "http://127.0.0.1"
+  ],
+  methods: ["GET", "POST", "OPTIONS"],
+  allowedHeaders: ["Content-Type"],
+  credentials: true
+}));
+app.options('*', cors());
 
-// Validate required env variables
-function validateEnv() {
-  const required = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'FROM_EMAIL'];
+// ------------------------------------------
+// ✅ Body Parser
+// ------------------------------------------
+app.use(bodyParser.json({ limit: "2mb" }));
+app.use(express.json());
+
+// ------------------------------------------
+// ✅ ENV VARIABLES VALIDATION
+// ------------------------------------------
+function checkEnv() {
+  const required = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "FROM_EMAIL"];
   const missing = required.filter(k => !process.env[k]);
+
   if (missing.length) {
-    console.warn('⚠️ Missing SMTP env vars:', missing.join(', '));
+    console.warn("❌ Missing ENV variables:", missing.join(", "));
+  } else {
+    console.log("✅ All ENV variables loaded");
   }
 }
 
-validateEnv();
+checkEnv();
 
-// Debug log for env presence (no sensitive data)
-console.log('SMTP env presence:', {
-  SMTP_HOST: !!process.env.SMTP_HOST,
-  SMTP_PORT: !!process.env.SMTP_PORT,
-  SMTP_USER: !!process.env.SMTP_USER,
-  SMTP_PASS: !!process.env.SMTP_PASS,
-  FROM_EMAIL: !!process.env.FROM_EMAIL
+// ------------------------------------------
+// ✅ SMTP TRANSPORTER
+// ------------------------------------------
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: parseInt(process.env.SMTP_PORT),
+  secure: parseInt(process.env.SMTP_PORT) === 465, // true for 465, false for others
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS
+  },
+  tls: {
+    rejectUnauthorized: false
+  }
 });
 
-// Create SMTP transporter
-function createTransporter() {
-  const port = parseInt(process.env.SMTP_PORT || '587', 10);
-  const secure = port === 465;
+transporter.verify()
+  .then(() => console.log("✅ SMTP verified & ready"))
+  .catch(err => console.error("❌ SMTP verify failed:", err.message));
 
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
-    }
-  });
-}
-
-// Verify SMTP on startup
-let transporter;
-try {
-  transporter = createTransporter();
-  transporter.verify()
-    .then(() => console.log('✅ SMTP verified: transporter ready'))
-    .catch(err => console.error('❌ SMTP verify failed:', err.message));
-} catch (err) {
-  console.error('❌ Error creating SMTP transporter:', err.message);
-}
-
-// Health check endpoint
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok' });
+// ------------------------------------------
+// ✅ HEALTH CHECK
+// ------------------------------------------
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok", message: "Server running" });
 });
 
-app.get('/send-request-email', (req, res) => {
-  res.send('Email server is running.');
+// ------------------------------------------
+// ✅ TEST GET ROUTE
+// ------------------------------------------
+app.get("/send-request-email", (req, res) => {
+  res.status(200).send("📨 Email server working ✅");
 });
 
-// Email sending endpoint
-app.post('/send-request-email', async (req, res) => {
-  console.log('📨 /send-request-email called');
+// ------------------------------------------
+// ✅ POST SEND EMAIL
+// ------------------------------------------
+app.post("/send-request-email", async (req, res) => {
+  const { to, subject, body, html } = req.body;
+  console.log("📩 Email request received:", { to, subject });
+
+  if (!to || !subject || !body) {
+    return res.status(400).json({ error: "Missing required fields: to, subject, body" });
+  }
+
   try {
-    const { requestId, to, subject, body, html } = req.body;
-    console.log('📩 Received request:', { requestId, to, subject });
-
-    if (!to || !subject || !body) {
-      return res.status(400).json({ error: 'Missing required fields: to, subject, body' });
-    }
-
-    // Log transporter details for debugging
-    console.log('📨 Sending email using transporter config:', {
-      host: process.env.SMTP_HOST,
-      port: process.env.SMTP_PORT,
-      user: process.env.SMTP_USER,
-    });
-
-    const activeTransporter = transporter || createTransporter();
-
-    const mailOptions = {
-      from: process.env.FROM_EMAIL || process.env.SMTP_USER,
+    const info = await transporter.sendMail({
+      from: process.env.FROM_EMAIL,
       to,
       subject,
       text: body,
       html: html || body
-    };
+    });
 
-    // 🕒 Timeout protection: stop waiting if SMTP is too slow
-    const sendPromise = activeTransporter.sendMail(mailOptions);
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('⏰ SMTP send timeout (10s)')), 180000)
-    );
-
-    const info = await Promise.race([sendPromise, timeoutPromise]);
-
-    console.log('✅ Email sent to:', to);
-    console.log('📬 SMTP response:', info.response || info);
-
-    res.json({ ok: true, info });
-
-  } catch (error) {
-    console.error('❌ Error sending email:', error.message);
-
-    // Better classification for troubleshooting
-    if (error.code === 'ECONNREFUSED') {
-      console.error('🚫 Connection refused — check SMTP_HOST/PORT.');
-    } else if (error.code === 'ETIMEDOUT') {
-      console.error('⏱️ Connection timed out — SMTP server too slow or unreachable.');
-    } else if (error.message.includes('timeout')) {
-      console.error('⚠️ SMTP send timed out.');
-    }
-
-    res.status(500).json({ error: error.message || 'Email send failed' });
+    console.log("✅ Email sent:", info.response);
+    res.status(200).json({ success: true, response: info.response });
+  } catch (err) {
+    console.error("❌ Email send failed:", err.message);
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`🚀 Email server running at http://localhost:${PORT}`);
+// ------------------------------------------
+// ✅ Serve frontend index.html for any route
+// ------------------------------------------
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+// ------------------------------------------
+// ✅ START SERVER
+// ------------------------------------------
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`🚀 Server running at http://127.0.0.1:${PORT}`);
+});
 
+module.exports = app;
