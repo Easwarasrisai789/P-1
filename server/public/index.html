@@ -414,6 +414,27 @@
             justify-content: center;
             z-index: 1000;
         }
+        /* Reset spacing for email preview */
+#email-content {
+    padding: 0 !important;
+    margin: 0 !important;
+    line-height: normal !important;
+}
+
+/* Optional: make modal content wrap tightly */
+.modal-content {
+    padding: 0 !important;
+    margin: 0 auto !important;
+    width: fit-content; /* shrink to content width */
+}
+
+/* Optional: remove spacing in modal header & actions */
+.modal-header,
+.modal-actions {
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
 
         .modal-content {
             background: white;
@@ -1927,7 +1948,7 @@
                         <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
                             <!-- Header -->
                             <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center;">
-                                <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 600;">Permission Request</h1>
+                                <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 600;">{permissionName}</h1>
                             </div>
                             
                             <!-- Content -->
@@ -2283,75 +2304,27 @@ function createEmailTemplate(content, requestData = null) {
     }
     
     // Replace URLs in content with placeholder
-    let processedContent = content.replace(urlRegex, '[BUTTON_PLACEHOLDER]');
-    
-    return `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Permission Request - ExamHelp</title>
-        </head>
-        <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8f9fa; line-height: 1.6;">
-            <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; box-shadow: 0 4px 20px rgba(0,0,0,0.1);">
-                <!-- Header -->
-                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px 30px; text-align: center;">
-                    <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 700; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">
-                        📧 Permission Request
-                    </h1>
-                    <p style="color: #e9ecef; margin: 10px 0 0 0; font-size: 16px;">
-                        ExamHelp System Notification
-                    </p>
-                </div>
-                
-                <!-- Content -->
-                <div style="padding: 40px 30px;">
-                    <!-- Main Content Card -->
-                    <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 12px; padding: 30px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-                        ${processedContent.replace(/\n/g, '<br>')}
-                        ${buttonHtml}
-                    </div>
-                    
-                    <!-- Request Details (if available) -->
-                    ${requestData ? `
-                        <div style="background-color: #f8f9fa; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
-                            <h3 style="color: #495057; margin: 0 0 15px 0; font-size: 18px;">Request Details</h3>
-                            <table style="width: 100%; border-collapse: collapse;">
-                                <tr>
-                                    <td style="padding: 8px 0; color: #6c757d; font-weight: 600; width: 30%;">Name:</td>
-                                    <td style="padding: 8px 0; color: #495057;">${requestData.name}</td>
-                                </tr>
-                                <tr>
-                                    <td style="padding: 8px 0; color: #6c757d; font-weight: 600;">Permission:</td>
-                                    <td style="padding: 8px 0; color: #495057;">${requestData.permissionName}</td>
-                                </tr>
-                                <tr>
-                                    <td style="padding: 8px 0; color: #6c757d; font-weight: 600;">From:</td>
-                                    <td style="padding: 8px 0; color: #495057;">${formatDateTime(requestData.fromTime)}</td>
-                                </tr>
-                                <tr>
-                                    <td style="padding: 8px 0; color: #6c757d; font-weight: 600;">To:</td>
-                                    <td style="padding: 8px 0; color: #495057;">${formatDateTime(requestData.toTime)}</td>
-                                </tr>
-                            </table>
-                        </div>
-                    ` : ''}
-                    
-                    <!-- Footer -->
-                    <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 2px solid #e9ecef;">
-                        <p style="color: #6c757d; font-size: 14px; margin: 0 0 10px 0;">
-                            This is an automated message from the ExamHelp System
-                        </p>
-                        <p style="color: #adb5bd; font-size: 12px; margin: 0;">
-                            Please do not reply to this email. For support, contact your administrator.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </body>
-        </html>
-    `;
+    let processedContent = content || ''; // ensure content is defined
+
+return `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Permission Request - ExamHelp</title>
+    <style>
+        /* Minimal global styles to avoid breaking your template */
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8f9fa; }
+        /* You can add optional body background or wrapper if needed */
+    </style>
+</head>
+<body>
+    ${processedContent} <!-- Template will be injected exactly as it is -->
+</body>
+</html>
+`;
+
 }
         // Automatically send email for a newly submitted request (no admin click)
         async function sendRequestEmailAutomatically(requestId, requestData) {
@@ -2381,7 +2354,7 @@ function createEmailTemplate(content, requestData = null) {
                     
             }
 
-            const subject = `Permission: ${requestData.permissionName}`;
+            const subject = ` ${requestData.permissionName}`;
 
             // Build html version (same helper used elsewhere)
             function escapeHtml(str) {
