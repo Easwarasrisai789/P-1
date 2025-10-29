@@ -2401,7 +2401,14 @@ return `
             const html = createEmailTemplate(body, requestData);
 
             // Use configured function URL or local fallback
-           let url = EMAIL_FUNCTION_URL || 'https://permission-1-backend.onrender.com/send-request-email';
+           let url;
+
+if (window.location.hostname.includes("localhost")) {
+  url = 'http://localhost:5500/send-request-email';
+} else {
+  url = 'https://permission-1-backend.onrender.com/send-request-email';
+}
+
 
 
             // Send to server
