@@ -4,28 +4,23 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const nodemailer = require('nodemailer');
 const cors = require('cors');
-const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 5500;
 
 // ------------------------------------------
-// ✅ Serve frontend files from 'public' folder
-// ------------------------------------------
-app.use(express.static(path.join(__dirname, 'public')));
-
-// ------------------------------------------
 // ✅ CORS CONFIGURATION
 // ------------------------------------------
+const allowedOrigins = [
+  "https://permission-frontend.onrender.com", // ✅ your deployed frontend
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000"
+];
+
 app.use(cors({
-  origin: [
-    "http://localhost:5500",
-    "http://127.0.0.1:5500",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost",
-    "http://127.0.0.1"
-  ],
+  origin: allowedOrigins,
   methods: ["GET", "POST", "OPTIONS"],
   allowedHeaders: ["Content-Type"],
   credentials: true
@@ -75,21 +70,21 @@ transporter.verify()
   .catch(err => console.error("❌ SMTP verify failed:", err.message));
 
 // ------------------------------------------
-// ✅ HEALTH CHECK
+// ✅ HEALTH CHECK ROUTE
 // ------------------------------------------
 app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok", message: "Server running" });
 });
 
 // ------------------------------------------
-// ✅ TEST GET ROUTE
+// ✅ TEST ROUTE
 // ------------------------------------------
 app.get("/send-request-email", (req, res) => {
   res.status(200).send("📨 Email server working ✅");
 });
 
 // ------------------------------------------
-// ✅ POST SEND EMAIL
+// ✅ POST ROUTE: SEND EMAIL
 // ------------------------------------------
 app.post("/send-request-email", async (req, res) => {
   const { to, subject, body, html } = req.body;
@@ -117,17 +112,16 @@ app.post("/send-request-email", async (req, res) => {
 });
 
 // ------------------------------------------
-// ✅ Serve frontend index.html for any route
+// 🚫 FRONTEND REMOVED — BACKEND ONLY
 // ------------------------------------------
-app.get("*", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
-});
+// No need to serve index.html or public folder
+// because frontend is deployed separately.
 
 // ------------------------------------------
 // ✅ START SERVER
 // ------------------------------------------
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 Server running at http://127.0.0.1:${PORT}`);
+  console.log(`🚀 Backend running on port ${PORT}`);
 });
 
 module.exports = app;
