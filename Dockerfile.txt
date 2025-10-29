@@ -1,0 +1,21 @@
+# Use official Node.js 18 runtime
+FROM node:18
+
+# Create and set working directory
+WORKDIR /usr/src/app
+
+# Copy package files and install dependencies
+COPY package*.json ./
+RUN npm install --production
+
+# Copy all other project files
+COPY . .
+
+# Set environment variable for Cloud Run
+ENV PORT=8080
+
+# Expose port 8080
+EXPOSE 8080
+
+# Start the app
+CMD ["node", "index.js"]
