@@ -973,7 +973,9 @@
 
     // URL of the email service deployed on Render
     // This will be updated with the actual Render URL after deployment
-    let EMAIL_FUNCTION_URL = "https://permission-1-backend.onrender.com/send-request-email";
+    let EMAIL_FUNCTION_URL = window.location.hostname.includes("localhost")
+  ? "http://localhost:5500/send-request-email"
+  : "https://permission-1-backend.onrender.com/send-request-email";
 
 
 async function sendEmail(data) {
