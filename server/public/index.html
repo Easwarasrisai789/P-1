@@ -2088,16 +2088,17 @@ if (!EMAIL_FUNCTION_URL) {
       'success'
     );
   } else {
-    // 🚀 Live (Render) production
-    EMAIL_FUNCTION_URL = 'https://permission-1-backend.onrender.com/send-request-email';
+    // 🚀 Live (Google Cloud Run) production
+    EMAIL_FUNCTION_URL = 'https://permission-553013738133.asia-south1.run.app/send-request-email';
     console.info('🌍 Using live email server:', EMAIL_FUNCTION_URL);
     showMessage(
       'user-message',
-      'Connected to live email server.',
+      'Connected to live email server (Google Cloud Run).',
       'success'
     );
   }
 }
+
 
 
             try {
