@@ -4,29 +4,68 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const nodemailer = require('nodemailer');
 const cors = require('cors');
+const path = require('path');
+const os = require('os');
 
 const app = express();
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.PORT || 5500;
 
 // ------------------------------------------
-// ✅ CORS CONFIGURATION
+// 🧭 Get your local IP address automatically
+// ------------------------------------------
+function getLocalIP() {
+  const interfaces = os.networkInterfaces();
+  for (let iface of Object.values(interfaces)) {
+    for (let details of iface) {
+      if (details.family === 'IPv4' && !details.internal) {
+        return details.address;
+      }
+    }
+  }
+  return '127.0.0.1';
+}
+const LOCAL_IP = getLocalIP();
+
+// ------------------------------------------
+// ✅ Serve frontend files from 'public' folder
+// ------------------------------------------
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ------------------------------------------
+// ✅ CORS CONFIGURATION (Allow LAN Access)
 // ------------------------------------------
 const allowedOrigins = [
-  "https://permission-frontend.onrender.com", // ✅ your deployed frontend
   "http://localhost:5500",
   "http://127.0.0.1:5500",
   "http://localhost:3000",
   "http://127.0.0.1:3000",
-  "http://127.0.0.1:8080",
-
+  "http://localhost",
+  "http://127.0.0.1",
+  `http://${LOCAL_IP}:5500`,
+  `http://${LOCAL_IP}:3000`,
+  "https://*.ngrok-free.app",
+  "https://*.ngrok.io",
+  "https://*.ngrok-free.dev"
 ];
 
-app.use(cors({
-  origin: allowedOrigins,
-  methods: ["GET", "POST", "OPTIONS"],
-  allowedHeaders: ["Content-Type"],
-  credentials: true
-}));
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      if (!origin) return callback(null, true); // allow local tools like Postman
+      if (allowedOrigins.some(pattern => new RegExp(pattern.replace("*", ".*")).test(origin))) {
+        callback(null, true);
+      } else {
+        console.warn(`❌ Blocked by CORS: ${origin}`);
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Content-Type"],
+    credentials: true
+  })
+);
+
+// Handle preflight OPTIONS requests
 app.options('*', cors());
 
 // ------------------------------------------
@@ -72,21 +111,21 @@ transporter.verify()
   .catch(err => console.error("❌ SMTP verify failed:", err.message));
 
 // ------------------------------------------
-// ✅ HEALTH CHECK ROUTE
+// ✅ HEALTH CHECK
 // ------------------------------------------
 app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok", message: "Server running" });
 });
 
 // ------------------------------------------
-// ✅ TEST ROUTE
+// ✅ TEST GET ROUTE
 // ------------------------------------------
 app.get("/send-request-email", (req, res) => {
   res.status(200).send("📨 Email server working ✅");
 });
 
 // ------------------------------------------
-// ✅ POST ROUTE: SEND EMAIL
+// ✅ POST SEND EMAIL
 // ------------------------------------------
 app.post("/send-request-email", async (req, res) => {
   const { to, subject, body, html } = req.body;
@@ -114,16 +153,20 @@ app.post("/send-request-email", async (req, res) => {
 });
 
 // ------------------------------------------
-// 🚫 FRONTEND REMOVED — BACKEND ONLY
+// ✅ Serve frontend index.html for any route
 // ------------------------------------------
-// No need to serve index.html or public folder
-// because frontend is deployed separately.
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
 
 // ------------------------------------------
 // ✅ START SERVER
 // ------------------------------------------
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 Backend running on port ${PORT}`);
+  console.log("--------------------------------------------------");
+  console.log(`🚀 Server running locally:     http://127.0.0.1:${PORT}`);
+  console.log(`🌐 Access from your network:   http://${LOCAL_IP}:${PORT}`);
+  console.log("--------------------------------------------------");
 });
 
 module.exports = app;

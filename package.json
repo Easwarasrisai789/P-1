@@ -1,9 +1,19 @@
 {
+  "name": "examhelp-server",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "share": "concurrently \"npm run start\" \"ngrok http 5500\""
+  },
   "dependencies": {
     "body-parser": "^2.2.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "resend": "^6.2.2"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
   }
 }
